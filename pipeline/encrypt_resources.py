@@ -144,7 +144,7 @@ def build_stub_project(decoded_dir, apktool_jar):
     os.makedirs(stub_output, exist_ok=True)
 
     run_cmd(
-        f'java -jar {apktool_jar} b "{stub_dir}" -o "{stub_apk}" --use-aapt2 2>&1',
+        f'java -jar {apktool_jar} b "{stub_dir}" -o "{stub_apk}" 2>&1',
         "Building stub resources.arsc via apktool"
     )
 
@@ -261,7 +261,7 @@ def main():
     # ========================================
     rebuilt_apk = os.path.join(work_dir, "rebuilt.apk")
     run_cmd(
-        f'java -jar {apktool_jar} b "{decoded_dir}" -o "{rebuilt_apk}" --use-aapt2 2>&1',
+        f'java -jar {apktool_jar} b "{decoded_dir}" -o "{rebuilt_apk}" 2>&1',
         "Step 7: Rebuilding APK"
     )
 

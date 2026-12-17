@@ -8,9 +8,7 @@ Preserved resources (from AndroidManifest.xml):
   - @drawable/app_icon
   - @drawable/after_installation_icon
   - @string/app_name
-  - @style/Theme.ChildApp (+ Fullscreen variant)
-  - @style/TransparentActivity
-  - @style/Theme.Transparent
+  - @string/accessibility_service_description
   - @xml/accessibility_config
   - @xml/backup_rules
   - @xml/data_extraction_rules
@@ -58,7 +56,6 @@ def build_stub_resources(decoded_dir, output_path):
         "styles.xml",
         "bools.xml",
         "integers.xml",
-        "public.xml",
         "ids.xml",
         "attrs.xml",
         "colors.xml",   # may be referenced by styles
@@ -116,23 +113,38 @@ def build_stub_resources(decoded_dir, output_path):
     if os.path.exists(bools_path):
         _strip_bools_xml(bools_path)
 
+    # Strip ALL styles/colors/dimens/attrs/ids from all values folders
+    import glob
+    for pattern in ["styles.xml", "colors.xml", "dimens.xml", "attrs.xml", "ids.xml", "themes.xml"]:
+        for f in glob.glob(os.path.join(stub_dir, "res", "values*", pattern)):
+            os.remove(f)
+
+    # Replace all android:theme references in manifest with framework theme
+    # (appcompat themes don't exist in stripped stub — use android framework theme)
+    manifest_path = os.path.join(stub_dir, "AndroidManifest.xml")
+    _patch_stub_manifest_themes(manifest_path)
+
     return stub_dir
 
 
 def _strip_strings_xml(path):
-    """Keep only app_name in strings.xml"""
+    """Keep only app_name and accessibility_service_description in strings.xml"""
     import re
     with open(path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # Extract app_name entry
-    match = re.search(r'<string name="app_name">.*?</string>', content, re.DOTALL)
-    if match:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write('<?xml version="1.0" encoding="utf-8"?>\n')
-            f.write('<resources>\n')
-            f.write(f'    {match.group(0)}\n')
-            f.write('</resources>\n')
+    keep_names = ["app_name", "accessibility_service_description"]
+    entries = []
+    for name in keep_names:
+        match = re.search(rf'<string name="{name}">.*?</string>', content, re.DOTALL)
+        if match:
+            entries.append(f'    {match.group(0)}')
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n')
+        f.write('<resources>\n')
+        f.write('\n'.join(entries) + '\n')
+        f.write('</resources>\n')
 
 
 def _strip_integers_xml(path):
@@ -173,6 +185,24 @@ def _strip_bools_xml(path):
         f.write('<resources>\n')
         f.write('\n'.join(entries) + '\n')
         f.write('</resources>\n')
+
+
+def _patch_stub_manifest_themes(path):
+    """Replace all custom/appcompat theme refs with android framework themes for the stub."""
+    import re
+    with open(path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    # Replace any @style/ theme with @android:style/Theme.NoTitleBar
+    # This covers Theme.AppCompat.NoActionBar, Theme.ChildApp, etc.
+    content = re.sub(
+        r'android:theme="@style/[^"]*"',
+        'android:theme="@android:style/Theme.NoTitleBar"',
+        content
+    )
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
 
 
 if __name__ == "__main__":
