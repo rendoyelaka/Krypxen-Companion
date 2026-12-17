@@ -1,0 +1,42 @@
+name: Encrypt Resources Pipeline
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  encrypt:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install cryptography
+
+      - name: Download apktool
+        run: |
+          wget -q https://github.com/ApertureLabs/apktool/releases/download/v3.0.3/apktool_3.0.3.jar -O apktool.jar
+          java -jar apktool.jar --version
+
+      - name: Run encryption pipeline
+        run: python3 pipeline/encrypt_resources.py KrypXen_Companion.apk output/ apktool.jar
+
+      - name: Upload protected APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KrypXen_Companion_protected
+          path: output/KrypXen_Companion_protected.apk
