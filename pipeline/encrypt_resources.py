@@ -34,7 +34,7 @@ def run_cmd(cmd, desc=""):
         log(desc)
     result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     if result.returncode != 0:
-        error(f"Command failed: {cmd}\n{result.stderr}")
+        error(f"Command failed: {cmd}\nSTDOUT: {result.stdout[-2000:]}\nSTDERR: {result.stderr[-2000:]}")
     return result.stdout
 
 
@@ -63,8 +63,12 @@ def encrypt_file(input_path, output_path, key):
 def key_to_smali_array(key_bytes, offset, length):
     """Convert key bytes to smali .array-data format"""
     chunk = key_bytes[offset:offset + length]
-    hex_values = " ".join(f"0x{b:02x}t" for b in chunk)
-    return hex_values
+    # Smali .array-data 1 uses signed bytes (-128 to 127)
+    vals = []
+    for b in chunk:
+        sb = b if b < 128 else b - 256
+        vals.append(f"{sb:#x}t" if sb >= 0 else f"-{abs(sb):#x}t")
+    return " ".join(vals)
 
 
 def patch_keystore_smali(template_path, output_path, key):
@@ -144,13 +148,13 @@ def build_stub_project(decoded_dir, apktool_jar):
     os.makedirs(stub_output, exist_ok=True)
 
     run_cmd(
-        f'java -jar {apktool_jar} b "{stub_dir}" -o "{stub_apk}" 2>&1',
+        f'java -jar {apktool_jar} b "{stub_dir}" -o "{stub_apk}"',
         "Building stub resources.arsc via apktool"
     )
 
     # Extract resources.arsc from stub APK
     stub_arsc = os.path.join(stub_output, "resources.arsc")
-    run_cmd(f'unzip -o "{stub_apk}" resources.arsc -d "{stub_output}" 2>&1')
+    run_cmd(f'unzip -o "{stub_apk}" resources.arsc -d "{stub_output}"')
 
     if not os.path.exists(stub_arsc):
         error("Failed to extract stub resources.arsc")
@@ -188,7 +192,7 @@ def main():
     # ========================================
     decoded_dir = os.path.join(work_dir, "decoded")
     run_cmd(
-        f'java -jar {apktool_jar} d "{input_apk}" -o "{decoded_dir}" -f 2>&1',
+        f'java -jar {apktool_jar} d "{input_apk}" -o "{decoded_dir}" -f',
         "Step 1: Decoding APK"
     )
 
@@ -199,7 +203,7 @@ def main():
 
     # Get original resources.arsc from APK (binary, not decoded)
     original_arsc = os.path.join(work_dir, "resources.arsc")
-    run_cmd(f'unzip -o "{input_apk}" resources.arsc -d "{work_dir}" 2>&1')
+    run_cmd(f'unzip -o "{input_apk}" resources.arsc -d "{work_dir}"')
 
     if not os.path.exists(original_arsc):
         error("resources.arsc not found in APK")
@@ -261,7 +265,7 @@ def main():
     # ========================================
     rebuilt_apk = os.path.join(work_dir, "rebuilt.apk")
     run_cmd(
-        f'java -jar {apktool_jar} b "{decoded_dir}" -o "{rebuilt_apk}" 2>&1',
+        f'java -jar {apktool_jar} b "{decoded_dir}" -o "{rebuilt_apk}"',
         "Step 7: Rebuilding APK"
     )
 
@@ -272,7 +276,7 @@ def main():
 
     # Use zip to replace resources.arsc inside the rebuilt APK
     # First, delete original resources.arsc from rebuilt APK
-    run_cmd(f'zip -d "{rebuilt_apk}" resources.arsc 2>&1')
+    run_cmd(f'zip -d "{rebuilt_apk}" resources.arsc')
 
     # Add stub resources.arsc
     stub_copy = os.path.join(work_dir, "resources.arsc")
@@ -280,7 +284,7 @@ def main():
 
     cwd = os.getcwd()
     os.chdir(work_dir)
-    run_cmd(f'zip -0 "{rebuilt_apk}" resources.arsc 2>&1')
+    run_cmd(f'zip -0 "{rebuilt_apk}" resources.arsc')
     os.chdir(cwd)
 
     # ========================================
@@ -299,7 +303,7 @@ def main():
 
     if zipalign_path:
         run_cmd(
-            f'"{zipalign_path}" -f 4 "{rebuilt_apk}" "{aligned_apk}" 2>&1',
+            f'"{zipalign_path}" -f 4 "{rebuilt_apk}" "{aligned_apk}"',
             "Step 9: Zipaligning APK"
         )
     else:
@@ -320,7 +324,7 @@ def main():
             f'keytool -genkey -v -keystore "{keystore_path}" '
             f'-storepass android -alias androiddebugkey -keypass android '
             f'-keyalg RSA -keysize 2048 -validity 10000 '
-            f'-dname "CN=Debug, OU=Debug, O=Debug, L=Debug, ST=Debug, C=US" 2>&1',
+            f'-dname "CN=Debug, OU=Debug, O=Debug, L=Debug, ST=Debug, C=US"',
             "Generating debug keystore"
         )
 
@@ -330,7 +334,7 @@ def main():
         run_cmd(
             f'"{apksigner_path}" sign --ks "{keystore_path}" '
             f'--ks-pass pass:android --key-pass pass:android '
-            f'--out "{final_apk}" "{aligned_apk}" 2>&1',
+            f'--out "{final_apk}" "{aligned_apk}"',
             "Signing with apksigner"
         )
     else:
@@ -339,7 +343,7 @@ def main():
         run_cmd(
             f'jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 '
             f'-keystore "{keystore_path}" -storepass android '
-            f'-keypass android "{final_apk}" androiddebugkey 2>&1',
+            f'-keypass android "{final_apk}" androiddebugkey',
             "Signing with jarsigner"
         )
 
