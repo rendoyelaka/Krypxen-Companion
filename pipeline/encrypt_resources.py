@@ -61,14 +61,9 @@ def encrypt_file(input_path, output_path, key):
 
 
 def key_to_smali_array(key_bytes, offset, length):
-    """Convert key bytes to smali .array-data format"""
+    """Convert key bytes to smali .array-data 1 format (unsigned hex bytes)"""
     chunk = key_bytes[offset:offset + length]
-    # Smali .array-data 1 uses signed bytes (-128 to 127)
-    vals = []
-    for b in chunk:
-        sb = b if b < 128 else b - 256
-        vals.append(f"{sb:#x}t" if sb >= 0 else f"-{abs(sb):#x}t")
-    return " ".join(vals)
+    return " ".join(f"0x{b:02x}t" for b in chunk)
 
 
 def patch_keystore_smali(template_path, output_path, key):
@@ -134,30 +129,17 @@ def patch_manifest(manifest_path):
 
 def build_stub_project(decoded_dir, apktool_jar):
     """
-    Build a stub resources.arsc by stripping the decoded project
-    to only manifest-required resources, then rebuilding.
+    Build a stub resources.arsc binary directly — no apktool rebuild.
+    Preserves exact resource IDs from public.xml.
     """
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stub"))
     from build_stub import build_stub_resources
 
-    stub_output = os.path.join(os.path.dirname(decoded_dir), "stub_output")
-    stub_dir = build_stub_resources(decoded_dir, stub_output)
-
-    # Build the stub project with apktool to get resources.arsc
-    stub_apk = os.path.join(stub_output, "stub.apk")
-    os.makedirs(stub_output, exist_ok=True)
-
-    run_cmd(
-        f'java -jar {apktool_jar} b "{stub_dir}" -o "{stub_apk}"',
-        "Building stub resources.arsc via apktool"
-    )
-
-    # Extract resources.arsc from stub APK
-    stub_arsc = os.path.join(stub_output, "resources.arsc")
-    run_cmd(f'unzip -o "{stub_apk}" resources.arsc -d "{stub_output}"')
+    stub_arsc = os.path.join(os.path.dirname(decoded_dir), "stub_resources.arsc")
+    build_stub_resources(decoded_dir, stub_arsc)
 
     if not os.path.exists(stub_arsc):
-        error("Failed to extract stub resources.arsc")
+        error("Failed to build stub resources.arsc")
 
     size = os.path.getsize(stub_arsc)
     log(f"Stub resources.arsc built: {size} bytes")
@@ -328,24 +310,28 @@ def main():
             "Generating debug keystore"
         )
 
-    # Sign with apksigner or jarsigner
+    # Sign with apksigner (V2 + V3 signing)
     apksigner_path = shutil.which("apksigner")
+    if not apksigner_path:
+        # Try common locations
+        for path in ["/usr/bin/apksigner", "/usr/local/bin/apksigner"]:
+            if os.path.exists(path):
+                apksigner_path = path
+                break
+
     if apksigner_path:
         run_cmd(
-            f'"{apksigner_path}" sign --ks "{keystore_path}" '
+            f'"{apksigner_path}" sign '
+            f'--v1-signing-enabled true '
+            f'--v2-signing-enabled true '
+            f'--v3-signing-enabled true '
+            f'--ks "{keystore_path}" '
             f'--ks-pass pass:android --key-pass pass:android '
             f'--out "{final_apk}" "{aligned_apk}"',
-            "Signing with apksigner"
+            "Signing with apksigner (V1+V2+V3)"
         )
     else:
-        # Fallback to jarsigner
-        shutil.copy2(aligned_apk, final_apk)
-        run_cmd(
-            f'jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 '
-            f'-keystore "{keystore_path}" -storepass android '
-            f'-keypass android "{final_apk}" androiddebugkey',
-            "Signing with jarsigner"
-        )
+        error("apksigner not found — required for V2+V3 signing")
 
     # ========================================
     # Done

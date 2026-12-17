@@ -1,6 +1,6 @@
 # ResourceLoader.smali — Custom Application class
-# Decrypts resources.arsc.enc from assets at app startup
-# Uses AES-256-GCM via javax.crypto
+# Decrypts resources.arsc.enc from assets BEFORE content providers initialize
+# Uses attachBaseContext (runs before ContentProvider.onCreate)
 
 .class public Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/V7nQ2wR8pK;
 .super Landroid/app/Application;
@@ -16,11 +16,11 @@
 .end method
 
 
-# Called before any activity — decrypt resources here
-.method public onCreate()V
-    .registers 3
+# attachBaseContext runs BEFORE any ContentProvider — decrypt here
+.method protected attachBaseContext(Landroid/content/Context;)V
+    .registers 4
 
-    invoke-super {p0}, Landroid/app/Application;->onCreate()V
+    invoke-super {p0, p1}, Landroid/app/Application;->attachBaseContext(Landroid/content/Context;)V
 
     :try_start
     invoke-direct {p0}, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/V7nQ2wR8pK;->decryptResources()V
@@ -31,7 +31,6 @@
 
     :catch
     move-exception v0
-    # Log error but don't crash — stub resources.arsc handles boot
     const-string v1, "ResLoader"
     invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
     move-result-object v2
@@ -51,7 +50,7 @@
     invoke-virtual {v0, v1}, Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;
     move-result-object v2
 
-    # Read all bytes from input stream
+    # Read all bytes
     invoke-direct {p0, v2}, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/V7nQ2wR8pK;->readAllBytes(Ljava/io/InputStream;)[B
     move-result-object v3
 
@@ -61,12 +60,12 @@
     const/4 v4, 0x0
     const/16 v5, 0xc
     invoke-static {v3, v4, v5}, Ljava/util/Arrays;->copyOfRange([BII)[B
-    move-result-object v4   # iv = 12 bytes
+    move-result-object v4
 
     array-length v5, v3
     const/16 v6, 0xc
     invoke-static {v3, v6, v5}, Ljava/util/Arrays;->copyOfRange([BII)[B
-    move-result-object v5   # ciphertext = rest
+    move-result-object v5
 
     # Get key from KeyStore
     invoke-static {}, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->getKey()[B
@@ -96,7 +95,7 @@
     # Store decrypted bytes
     sput-object v10, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/V7nQ2wR8pK;->decryptedResources:[B
 
-    # Write to app's internal cache for resource loading
+    # Write to cache for resource loading
     invoke-virtual {p0}, Landroid/app/Application;->getCacheDir()Ljava/io/File;
     move-result-object v0
 
@@ -141,7 +140,7 @@
 .end method
 
 
-# Static accessor for decrypted resources
+# Static accessor
 .method public static getDecryptedResources()[B
     .registers 1
     sget-object v0, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/V7nQ2wR8pK;->decryptedResources:[B

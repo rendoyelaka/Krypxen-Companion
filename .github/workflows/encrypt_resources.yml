@@ -27,6 +27,11 @@ jobs:
       - name: Install dependencies
         run: pip install cryptography
 
+      - name: Install Android SDK build-tools
+        run: |
+          ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "build-tools;34.0.0"
+          echo "${ANDROID_HOME}/build-tools/34.0.0" >> $GITHUB_PATH
+
       - name: Download apktool
         run: |
           wget -q https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar -O apktool.jar
