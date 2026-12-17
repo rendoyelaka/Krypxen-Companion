@@ -29,7 +29,7 @@ jobs:
 
       - name: Download apktool
         run: |
-          wget -q https://github.com/ApertureLabs/apktool/releases/download/v3.0.3/apktool_3.0.3.jar -O apktool.jar
+          wget -q https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar -O apktool.jar
           java -jar apktool.jar --version
 
       - name: Run encryption pipeline
