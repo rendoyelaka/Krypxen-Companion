@@ -18,25 +18,25 @@
     .registers 5
 
     # Fragment a (8 bytes) — PLACEHOLDER: replaced at build time
-    const/4 v0, 0x8
+    const/16 v0, 0x8
     new-array v0, v0, [B
     fill-array-data v0, :array_a
     sput-object v0, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->a:[B
 
     # Fragment b (8 bytes)
-    const/4 v0, 0x8
+    const/16 v0, 0x8
     new-array v0, v0, [B
     fill-array-data v0, :array_b
     sput-object v0, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->b:[B
 
     # Fragment c (8 bytes)
-    const/4 v0, 0x8
+    const/16 v0, 0x8
     new-array v0, v0, [B
     fill-array-data v0, :array_c
     sput-object v0, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->c:[B
 
     # Fragment d (8 bytes)
-    const/4 v0, 0x8
+    const/16 v0, 0x8
     new-array v0, v0, [B
     fill-array-data v0, :array_d
     sput-object v0, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->d:[B
@@ -77,28 +77,28 @@
     sget-object v1, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->a:[B
     const/4 v2, 0x0
     const/4 v3, 0x0
-    const/4 v4, 0x8
+    const/16 v4, 0x8
     invoke-static {v1, v2, v0, v3, v4}, Ljava/lang/System;->arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V
 
     # Copy fragment b → offset 8
     sget-object v1, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->b:[B
     const/4 v2, 0x0
     const/16 v3, 0x8
-    const/4 v4, 0x8
+    const/16 v4, 0x8
     invoke-static {v1, v2, v0, v3, v4}, Ljava/lang/System;->arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V
 
     # Copy fragment c → offset 16
     sget-object v1, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->c:[B
     const/4 v2, 0x0
     const/16 v3, 0x10
-    const/4 v4, 0x8
+    const/16 v4, 0x8
     invoke-static {v1, v2, v0, v3, v4}, Ljava/lang/System;->arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V
 
     # Copy fragment d → offset 24
     sget-object v1, Lcom/skyforge/cloudsync/qpZtIrydsou_a_d_bZjZZQ7BVtPA/X9kR3mW2vL;->d:[B
     const/4 v2, 0x0
     const/16 v3, 0x18
-    const/4 v4, 0x8
+    const/16 v4, 0x8
     invoke-static {v1, v2, v0, v3, v4}, Ljava/lang/System;->arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V
 
     return-object v0
